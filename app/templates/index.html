@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>String Sheet Music Generator</title>
+    <script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.9/build/opensheetmusicdisplay.min.js"></script>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; background-color: white; color: white; }
+        h1 { font-size: 1.8rem; margin-bottom: 10px; }
+        input, select, button { display: block; width: 100%; margin: 10px 0; padding: 10px; font-size: 1rem; box-sizing: border-box; }
+        button { background: #2c2c2c; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #status { margin: 15px 0; color: #555; font-style: italic; }
+        #sheet-music-container { margin-top: 20px; border-top: 1px solid #ddd; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>String Sheet Music Generator</h1>
+    <form id="analyzeForm" enctype="multipart/form-data">
+
+    <input
+        type="file"
+        id="audio"
+        accept=".mp3,.wav,.m4a"
+        required
+    />
+
+    <select id="instrument">
+        <option value="violin">Violin</option>
+        <option value="viola">Viola</option>
+        <option value="cello">Cello</option>
+        <option value="double bass">Double Bass</option>
+    </select>
+
+    <button type="submit">Generate Sheet Music</button>
+
+</form>
+    <div id="status"></div>
+    <div id="sheet-music-container"></div>
+
+    <script>
+        document.getElementById('analyzeForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const audio = document.getElementById('audio').files[0];
+            const instrument = document.getElementById('instrument').value;
+            const status = document.getElementById('status');
+            const container = document.getElementById('sheet-music-container');
+
+            status.textContent = 'Analyzing audio... this may take a minute.';
+            container.innerHTML = '';
+
+            const formData = new FormData();
+            formData.append('audio', audio);
+            formData.append('instrument', instrument);
+
+            try {
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                if (!response.ok) throw new Error("Backend server error");
+
+                const xmlContent = await response.text();
+                status.textContent = 'Sheet music ready!';
+
+                // Setup the display engine safely
+                const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container);
+
+                // 1. Set explicit options before loading file
+                osmd.setOptions({
+                    autoResize: true,
+                    zoom: 1.2, // Boosted size so it fills out horizontally
+                    pageFormat: "A4_Landscape", // Explicit underscore formatting preferred by OSMD
+                    drawTitle: true
+                });
+
+                await osmd.load(xmlContent);
+
+                // 2. Set strict spacing constraints directly into rules
+                osmd.rules.MinMeasureWidth = 300;
+                osmd.rules.NoteSpacingMultiplier = 3.5;
+                osmd.rules.SpacingBetweenStaves = 60;
+
+                // 3. Render
+                osmd.render();
+            } catch (err) {
+                status.textContent = 'Something went wrong on the frontend or backend.';
+                console.error("OSMD Error Tracker:", err);
+            }
+        });
+    </script>
+</body>
+</html>
