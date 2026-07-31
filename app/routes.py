@@ -18,6 +18,9 @@ def analyze():
     audio_path = os.path.join("uploads", "input.wav")
     audio.save(audio_path)
 
-    print(f"Received {instrument} file!")
+    xml_path = process_audio_to_xml(audio_path, instrument)
 
-    return Response("Success!", mimetype="text/plain")
+    with open(xml_path, "r") as f:  
+        xml_data = f.read()
+
+    return Response(xml_data, mimetype="application/xml")
